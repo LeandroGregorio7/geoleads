@@ -17,4 +17,4 @@
 
 ## 3. Entregar o app no GitHub
 - [x] Manter a interface integralmente em português.
-- [ ] Versionar o código-fonte do aplicativo em um repositório GitHub conectado à conta do usuário, respeitando a confirmação da conta para a criação do destino privado.
+- [x] Versionar o código-fonte do aplicativo no repositório privado conectado `LeandroGregorio7/geoleads`, respeitando a confirmação da conta para a criação do destino privado.
