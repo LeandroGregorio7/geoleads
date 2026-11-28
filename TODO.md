@@ -1,20 +1,21 @@
-# TODO — GeoSmart B2B Prospects
+# TODO — GeoSmart Prospecting Desk
 
-## 1. Centralizar e explorar os 15 prospects
-- [x] Carregar os 15 contatos comerciais pesquisados no Distrito Federal, Goiás, Minas Gerais e região metropolitana de São Paulo: Dossel Ambiental, Mais ao Norte Engenharia, CADMO Engenharia, EngPetro, Goiás Ambiental, Mendonça Ambiental, Licencia Soluções Ambientais, E+ Ambiental, Engeser Meio Ambiente, Waterloo Brasil, Multiambiente, Mineral Engenharia e Meio Ambiente, Atalaia Consultoria Ambiental, Ambiens Soluções Ambientais e Inguz Consultoria.
-- [x] Exibir por empresa nome, região, categoria, decisor público quando encontrado, email comercial, telefone/WhatsApp, indicação se WhatsApp foi confirmado, site, página de contato, nível de confiança e URLs de evidência.
-- [x] Permitir pesquisar e filtrar por empresa, região, categoria, status, nível de confiança e confirmação de WhatsApp.
-- [x] Apresentar um painel-resumo dos 15 prospects, com indicadores por status e visão rápida do andamento comercial.
-- [x] Expor as fontes públicas associadas a cada prospect e permitir abrir links para site, contato e evidências.
+## 1. Descobrir empresas por aderência
+- [x] Permitir informar oferta, palavras-chave, setor e localização no Brasil ou exterior.
+- [x] Sugerir palavras-chave localmente a partir do texto da oferta, sinalizando que é sugestão assistida e não uma busca externa.
+- [x] Pesquisar os registros disponíveis e ordenar por score de match com explicação dos sinais.
+- [x] Permitir salvar resultados na carteira e adicionar novos prospects manualmente.
 
-## 2. Acompanhar contatos e personalizar abordagem
-- [x] Registrar que todos os 15 prospects receberam o primeiro contato por email, permitindo atualizar o status de cada empresa e acompanhar seu andamento.
-- [x] Fornecer um editor de mensagem por empresa que personalize automaticamente `[Nome da empresa]` e permita preencher/editar a mensagem individualmente.
-- [x] Usar o texto de prospecção atualizado: apresentação de Leandro Gregório como geógrafo, doutor em Geografia pela UnB e desenvolvedor na GeoSmart; mencionar Smart OBIA + BARU Validator para QGIS, Smart15 executado no GeoLibre e registrado no INPI, e LST Super Resolution como solução web que usa IA em aplicações ambientais e climáticas; propor parceria técnica/subcontratação e convidar para apresentar os serviços da GeoSmart e conhecer o portfólio da empresa.
-- [x] Não incluir alegação de “99% de acurácia” nem promessa de demonstração de 15 minutos.
-- [x] Incluir o site `https://geosmart.online` e o LinkedIn `https://www.linkedin.com/in/leandrogregoriogeo/` na mensagem.
-- [x] Disponibilizar ações rápidas para copiar a mensagem, abrir email, iniciar WhatsApp apenas quando houver número/canal disponível e visitar o site ou a página de contato.
+## 2. Gerenciar carteira e acompanhamento
+- [x] Exibir status, score, canais, notas, último contato e próximo follow-up.
+- [x] Permitir atualizar status, canal, data de retorno, notas e dados do prospect.
+- [x] Criar rascunhos personalizados para email e WhatsApp.
+- [x] Exportar a carteira filtrada como CSV.
 
-## 3. Entregar o app no GitHub
-- [x] Manter a interface integralmente em português.
-- [x] Versionar o código-fonte do aplicativo no repositório privado conectado `LeandroGregorio7/geoleads`, respeitando a confirmação da conta para a criação do destino privado.
+## 3. Integrações e privacidade
+- [x] Armazenar preferências e alterações no localStorage do navegador.
+- [x] Permitir cadastrar o WhatsApp do usuário como configuração local.
+- [x] Informar que o número do usuário não é suficiente para envio automático: é necessário o número do prospect e uma API/provedor autorizado.
+- [ ] Integrar fonte externa autorizada para busca real de empresas.
+- [ ] Integrar provedor de email para envio automático.
+- [ ] Integrar WhatsApp Business API para envio automático.

@@ -1,197 +1,92 @@
-const STORAGE_KEY = 'geosmart-prospects-v1';
-const SUBJECT = 'Parceria técnica em geoprocessamento ambiental — GeoAI/QGIS';
-const STATUSES = ['Email enviado', 'Respondeu', 'Reunião marcada', 'Sem interesse', 'Não contatar', 'Novo prospect'];
-const DEFAULT_MESSAGE = (company) => `Olá, ${company}, tudo bem?\n\nSou o Dr. Leandro Gregório, geógrafo e doutor em Geografia pela UnB, desenvolvedor de soluções geoespaciais na GeoSmart. Em projetos de licenciamento e estudos ambientais, a classificação de uso e cobertura do solo e a validação estatística podem consumir bastante tempo da equipe técnica.\n\nDesenvolvi ferramentas próprias para QGIS (Smart OBIA + BARU Validator) que automatizam etapas de classificação e geram métricas e relatórios de validação auditáveis a partir de amostras de referência. Também desenvolvi o Smart15, que roda no GeoLibre e é registrado no INPI, e o LST Super Resolution, uma solução web que utiliza IA em aplicações ambientais e climáticas.\n\nAtuo em parceria técnica (subcontratação) com consultorias para apoiar demandas de geoprocessamento sem ampliar a equipe fixa. Gostaria de apresentar melhor os serviços da GeoSmart e conhecer o portfólio da ${company}. Você teria disponibilidade para uma conversa em uma data conveniente?\n\nUm abraço,\nLeandro Gregório\nGeoSmart — https://geosmart.online\nLinkedIn — https://www.linkedin.com/in/leandrogregoriogeo/`;
-
-const state = { leads: [], extra: [], query: '', region: '', status: '', confidence: '', category: '', onlyWhatsapp: false, activeId: null, toastTimer: null };
-const $ = (selector, root = document) => root.querySelector(selector);
-const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const safeUrl = (value = '') => {
-  try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; }
-  catch { return ''; }
-};
-const slugify = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+const STORAGE_KEY = 'geosmart-prospecting-desk-v2';
+const STATUSES = ['Novo prospect', 'Email pronto', 'Contato enviado', 'Respondeu', 'Reunião marcada', 'Sem interesse', 'Não contatar'];
+const DEFAULT_OFFER = 'terceirização de geoprocessamento, classificação de uso e cobertura do solo, validação estatística, QGIS e GeoAI para consultorias ambientais e engenharia.';
+const DEFAULT_KEYWORDS = ['geoprocessamento', 'licenciamento ambiental', 'QGIS', 'consultoria ambiental', 'engenharia ambiental', 'regularização fundiária', 'GeoAI'];
+const SUBJECT = 'Parceria técnica em geoprocessamento ambiental — GeoSmart';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const escapeHtml = (v = '') => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = (value = '') => { try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
+const normalize = (v = '') => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+const today = () => new Date().toISOString().slice(0, 10);
+const dateLabel = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString('pt-BR', {day:'2-digit', month:'short'}) : 'Sem data';
+const state = { base: [], extra: [], saved: {}, query: '', status: '', channel: 'email', activeId: null, results: [], settings: {name:'Leandro Gregório', phone:''} };
 
 async function init() {
-  try {
-    const response = await fetch('/data/prospects.json', {cache: 'no-store'});
-    if (!response.ok) throw new Error('Não foi possível carregar os contatos.');
-    const base = await response.json();
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    const savedById = stored.byId || {};
-    state.leads = base.map((lead) => ({...lead, ...(savedById[lead.id] || {})}));
-    state.extra = Array.isArray(stored.extra) ? stored.extra : [];
-    populateFilters();
-    bindEvents();
-    render();
-  } catch (error) {
-    $('#prospects-body').innerHTML = `<tr><td colspan="6" class="empty-cell">${escapeHtml(error.message)} Atualize a página para tentar novamente.</td></tr>`;
-  }
+  const response = await fetch('/data/prospects.json', {cache: 'no-store'});
+  state.base = await response.json();
+  const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  state.extra = stored.extra || [];
+  state.saved = stored.saved || {};
+  state.settings = {...state.settings, ...(stored.settings || {})};
+  state.base = state.base.map(lead => ({...lead, ...(state.saved[lead.id] || {})}));
+  bindEvents();
+  seedSearch();
+  renderAll();
 }
-
 function persist() {
-  const byId = Object.fromEntries(state.leads.map((lead) => [lead.id, {
-    status: lead.status, firstContactSent: Boolean(lead.firstContactSent), firstContactDate: lead.firstContactDate || '',
-    customMessage: lead.customMessage || '', updatedAt: lead.updatedAt || ''
-  }]));
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({byId, extra: state.extra}));
+  const changes = Object.fromEntries(allLeads().map(l => [l.id, {status:l.status, followup:l.followup || '', notes:l.notes || '', lastChannel:l.lastChannel || '', customMessage:l.customMessage || '', updatedAt:l.updatedAt || ''}]));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({saved:changes, extra:state.extra, settings:state.settings}));
 }
-
-function populateFilters() {
-  const regions = [...new Set([...state.leads, ...state.extra].map((lead) => lead.region).filter(Boolean))].sort((a,b) => a.localeCompare(b,'pt-BR'));
-  $('#region-filter').innerHTML = '<option value="">Todas as regiões</option>' + regions.map((region) => `<option value="${escapeHtml(region)}">${escapeHtml(region)}</option>`).join('');
-  const categories = [...new Set([...state.leads, ...state.extra].map((lead) => lead.category).filter(Boolean))].sort((a,b) => a.localeCompare(b,'pt-BR'));
-  $('#category-filter').innerHTML = '<option value="">Todas as categorias</option>' + categories.map((category) => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('');
-  $('#status-filter').innerHTML = '<option value="">Todos os status</option>' + STATUSES.map((status) => `<option value="${escapeHtml(status)}">${escapeHtml(status)}</option>`).join('');
+function allLeads() { return [...state.base, ...state.extra]; }
+function savedLeads() { return allLeads().filter(l => state.saved[l.id] || l.isSaved || state.extra.some(x => x.id === l.id)); }
+function leadById(id) { return allLeads().find(l => l.id === id); }
+function seedSearch() { $('#offer-input').value = DEFAULT_OFFER; $('#keywords-input').value = DEFAULT_KEYWORDS.join(', '); $('#location-input').value = 'Brasil'; runSearch(); }
+function tokenize(text) { return [...new Set(normalize(text).split(/[^a-z0-9]+/).filter(t => t.length > 2))]; }
+function scoreLead(lead, offer, keywords, location, sector) {
+  const text = normalize([lead.company, lead.region, lead.category, lead.decisionMaker, lead.notes].join(' '));
+  const terms = [...new Set([...tokenize(offer), ...keywords.flatMap(tokenize)])];
+  const matched = terms.filter(term => text.includes(term));
+  let score = Math.min(74, Math.round((matched.length / Math.max(terms.length, 4)) * 100));
+  if (location && normalize(lead.region).includes(normalize(location))) score += 16;
+  if (sector && normalize(lead.category).includes(normalize(sector))) score += 14;
+  if (lead.email) score += 4;
+  return {score: Math.min(99, score), matched: [...new Set(matched)].slice(0, 5)};
 }
-
-function getAll() { return [...state.leads, ...state.extra]; }
-function getVisible() {
-  return getAll().filter((lead) => {
-    const q = state.query.toLocaleLowerCase('pt-BR');
-    const haystack = [lead.company, lead.region, lead.category, lead.decisionMaker, lead.email].join(' ').toLocaleLowerCase('pt-BR');
-    const conf = String(lead.confidence || '').toLocaleLowerCase('pt-BR');
-    return (!q || haystack.includes(q)) && (!state.region || lead.region === state.region) && (!state.category || lead.category === state.category) &&
-      (!state.status || lead.status === state.status) && (!state.confidence || conf.includes(state.confidence)) &&
-      (!state.onlyWhatsapp || lead.whatsappConfirmed === true);
-  }).sort((a,b) => a.company.localeCompare(b.company,'pt-BR'));
+function runSearch() {
+  const offer = $('#offer-input').value.trim();
+  const keywords = $('#keywords-input').value.split(',').map(s => s.trim()).filter(Boolean);
+  const location = $('#location-input').value.trim();
+  const sector = $('#sector-input').value;
+  state.results = allLeads().map(lead => ({lead, ...scoreLead(lead, offer, keywords, location, sector)})).sort((a,b) => b.score - a.score || a.lead.company.localeCompare(b.lead.company, 'pt-BR'));
+  renderResults();
 }
-
-function render() {
-  const all = getAll();
-  const visible = getVisible();
-  const sent = all.filter((lead) => lead.firstContactSent || lead.status === 'Email enviado' || lead.status === 'Respondeu' || lead.status === 'Reunião marcada' || lead.status === 'Sem interesse' || lead.status === 'Não contatar').length;
-  const waiting = all.filter((lead) => lead.status === 'Email enviado').length;
-  const whatsapp = all.filter((lead) => lead.whatsappConfirmed && lead.whatsappNumber).length;
-  $('#metric-total').textContent = all.length;
-  $('#metric-sent').textContent = sent;
-  $('#metric-waiting').textContent = waiting;
-  $('#metric-engaged').textContent = all.filter((lead) => lead.status === 'Respondeu' || lead.status === 'Reunião marcada').length;
-  $('#metric-whatsapp').textContent = whatsapp;
-  $('#visible-count').textContent = visible.length;
-  $('#table-summary').textContent = `Mostrando ${visible.length} de ${all.length} empresas`;
-  const body = $('#prospects-body');
-  if (!visible.length) {
-    body.innerHTML = '<tr><td colspan="6" class="empty-cell">Nenhum prospect encontrado com esses filtros.</td></tr>';
-    return;
-  }
-  body.innerHTML = visible.map((lead) => {
-    const dm = lead.decisionMaker && !/não identificado/i.test(lead.decisionMaker) ? lead.decisionMaker : 'Não identificado';
-    const statusOptions = STATUSES.map((status) => `<option value="${escapeHtml(status)}" ${lead.status === status ? 'selected' : ''}>${escapeHtml(status)}</option>`).join('');
-    const whatsappTag = lead.whatsappConfirmed && lead.whatsappNumber ? '<span class="tag whatsapp">WhatsApp</span>' : '<span class="tag unverified">WhatsApp incerto</span>';
-    return `<tr>
-      <td class="company-cell"><span class="company-name">${escapeHtml(lead.company)}</span><span class="company-category">${escapeHtml(lead.category || 'Categoria não informada')}</span></td>
-      <td class="region-cell">${escapeHtml(lead.region || '—')}</td>
-      <td class="decision-cell">${escapeHtml(dm)}</td>
-      <td><div class="channel-tags"><span class="tag email">Email</span>${whatsappTag}</div></td>
-      <td><select class="status-select" data-status-id="${escapeHtml(lead.id)}" aria-label="Status de ${escapeHtml(lead.company)}">${statusOptions}</select></td>
-      <td><button type="button" class="row-action" data-open-id="${escapeHtml(lead.id)}">Detalhes ↗</button></td>
-    </tr>`;
-  }).join('');
+function suggestKeywords() {
+  const text = normalize($('#offer-input').value);
+  const suggestions = [...DEFAULT_KEYWORDS, ...(text.includes('clima') ? ['mudanças climáticas', 'LST', 'monitoramento territorial'] : []), ...(text.includes('minera') ? ['mineração', 'áreas contaminadas', 'monitoramento ambiental'] : []), ...(text.includes('agr') ? ['agricultura', 'uso do solo', 'sensoriamento remoto'] : [])];
+  $('#keywords-input').value = [...new Set(suggestions)].join(', ');
+  $('#suggestion-note').textContent = 'Sugestões aplicadas — revise antes de pesquisar.';
+  showToast('Palavras-chave sugeridas a partir da sua oferta.');
 }
-
-function byId(id) { return getAll().find((lead) => lead.id === id); }
-function showToast(message) {
-  const toast = $('#toast'); toast.textContent = message; toast.classList.add('show');
-  clearTimeout(state.toastTimer); state.toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+function matchClass(score) { return score >= 70 ? 'strong' : score >= 40 ? 'medium' : 'low'; }
+function renderResults() {
+  const results = state.results;
+  $('#result-count').textContent = results.length;
+  $('#result-context').textContent = `${$('#location-input').value || 'Todas as regiões'} · ordenado por aderência`;
+  $('#result-list').innerHTML = results.length ? results.slice(0, 30).map(({lead, score, matched}) => resultCard(lead, score, matched)).join('') : emptyState('Nenhum registro encontrado', 'Tente ampliar região ou revisar as palavras-chave.');
 }
-function asLink(url, label) {
-  const safe = safeUrl(url);
-  return safe ? `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label || safe)}</a>` : '—';
+function resultCard(lead, score, matched) {
+  const saved = savedLeads().some(l => l.id === lead.id);
+  return `<article class="result-card"><div class="score-badge ${matchClass(score)}"><strong>${score}</strong><small>match</small></div><div class="result-main"><div class="result-title"><h3>${escapeHtml(lead.company)}</h3><span class="pill">${escapeHtml(lead.category || 'Setor não informado')}</span></div><p>${escapeHtml(lead.region || 'Região não informada')} · ${escapeHtml(lead.decisionMaker || 'Decisor não identificado')}</p><div class="match-reasons">${matched.length ? matched.map(t => `<span>✓ ${escapeHtml(t)}</span>`).join('') : '<span>△ Poucos sinais na base</span>'}</div></div><div class="result-actions"><button class="button button-ghost" data-open-id="${escapeHtml(lead.id)}">Ver ficha</button>${saved ? '<span class="saved-label">✓ Na carteira</span>' : `<button class="button button-primary" data-save-id="${escapeHtml(lead.id)}">Salvar</button>`}</div></article>`;
 }
-function isLowConfidence(note = '') { return /baixa/i.test(note); }
-function compose(lead) { return lead.customMessage || DEFAULT_MESSAGE(lead.company); }
-
-function openDetails(id) {
-  const lead = byId(id); if (!lead) return;
-  state.activeId = id;
-  const whatsapp = lead.whatsappConfirmed && lead.whatsappNumber ? lead.whatsappNumber.replace(/\D/g, '') : '';
-  const sources = (lead.evidence || []).map((url) => {
-    const safe = safeUrl(url); return safe ? `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${escapeHtml(new URL(safe).hostname)} ↗</a>` : '';
-  }).filter(Boolean).join('');
-  const detail = $('#detail-content');
-  detail.innerHTML = `
-    <div class="detail-header"><div><p class="eyebrow">Ficha do prospect · ${escapeHtml(lead.region || '')}</p><h2>${escapeHtml(lead.company)}</h2><p>${escapeHtml(lead.category || 'Categoria não informada')}</p></div><select class="status-select detail-status" data-status-id="${escapeHtml(lead.id)}" aria-label="Status de ${escapeHtml(lead.company)}">${STATUSES.map((s) => `<option ${s === lead.status ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select></div>
-    <div class="detail-grid">
-      <div class="detail-item"><span class="detail-label">Decisor público</span><div class="detail-value">${escapeHtml(lead.decisionMaker || 'Não identificado publicamente')}</div></div>
-      <div class="detail-item"><span class="detail-label">Confiança da pesquisa</span><div class="detail-value">${escapeHtml(lead.confidence || 'Não informada')}</div></div>
-      <div class="detail-item"><span class="detail-label">Email comercial</span><div class="detail-value">${lead.email ? `<a href="mailto:${escapeHtml(lead.email)}">${escapeHtml(lead.email)}</a>` : 'Não localizado'}</div></div>
-      <div class="detail-item"><span class="detail-label">Telefone / WhatsApp</span><div class="detail-value">${escapeHtml(lead.phone || 'Não localizado')}<br>${lead.whatsappConfirmed ? 'WhatsApp empresarial confirmado' : 'WhatsApp não confirmado; tratar como telefone'}</div></div>
-      <div class="detail-item"><span class="detail-label">Site</span><div class="detail-value">${asLink(lead.website, lead.website || '')}</div></div>
-      <div class="detail-item"><span class="detail-label">Página de contato</span><div class="detail-value">${asLink(lead.contactPage, lead.contactPage || '')}</div></div>
-      <div class="detail-item"><span class="detail-label">Primeiro contato</span><div class="detail-value">${lead.firstContactSent ? `Email enviado · ${escapeHtml(lead.firstContactDate || 'data não informada')}` : 'Ainda não contatado'}</div></div>
-      <div class="detail-item"><span class="detail-label">Qualidade do registro</span><div class="detail-value">${isLowConfidence(lead.confidence) ? 'Conferir telefone e dados antes de novo contato.' : 'Dados obtidos em fontes comerciais públicas; confira antes de uma nova abordagem.'}</div></div>
-    </div>
-    <section class="sources-section"><h3>Fontes públicas</h3><div class="source-links">${sources || '<span class="detail-value">Nenhuma URL cadastrada</span>'}</div></section>
-    <section class="message-section"><div class="message-header"><h3>Mensagem personalizada</h3><span class="tag">Rascunho para revisão</span></div><p class="message-note">Não use promessa de 99% de acurácia ou de demonstração em 15 minutos. O primeiro email desta campanha já foi enviado.</p><textarea class="message-editor" id="message-editor" aria-label="Editar mensagem para ${escapeHtml(lead.company)}">${escapeHtml(compose(lead))}</textarea>
-      <div class="message-actions"><button class="button button-secondary" type="button" id="copy-message">Copiar mensagem</button><a class="button button-primary ${lead.status === 'Não contatar' || !lead.email ? 'button-disabled' : ''}" id="email-draft" href="${lead.email && lead.status !== 'Não contatar' ? `mailto:${encodeURIComponent(lead.email)}?subject=${encodeURIComponent(SUBJECT)}&body=${encodeURIComponent(compose(lead))}` : '#'}">Abrir rascunho de email</a><a class="button button-secondary ${whatsapp && lead.status !== 'Não contatar' ? '' : 'button-disabled'}" id="whatsapp-draft" href="${whatsapp && lead.status !== 'Não contatar' ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(compose(lead))}` : '#'}" target="_blank" rel="noopener noreferrer">WhatsApp ${whatsapp ? '↗' : 'não confirmado'}</a></div>
-    </section>`;
-  $('#detail-dialog').showModal();
-  $('#message-editor').addEventListener('input', (event) => {
-    lead.customMessage = event.target.value; lead.updatedAt = new Date().toISOString(); persist();
-    const email = $('#email-draft');
-    if (email && lead.email && lead.status !== 'Não contatar') email.href = `mailto:${encodeURIComponent(lead.email)}?subject=${encodeURIComponent(SUBJECT)}&body=${encodeURIComponent(event.target.value)}`;
-    const waLink = $('#whatsapp-draft');
-    if (waLink && whatsapp && lead.status !== 'Não contatar') waLink.href = `https://wa.me/${whatsapp}?text=${encodeURIComponent(event.target.value)}`;
-  });
-}
-
-function bindEvents() {
-  $('#search-input').addEventListener('input', (event) => {state.query = event.target.value.trim(); render();});
-  $('#region-filter').addEventListener('change', (event) => {state.region = event.target.value; render();});
-  $('#category-filter').addEventListener('change', (event) => {state.category = event.target.value; render();});
-  $('#status-filter').addEventListener('change', (event) => {state.status = event.target.value; render();});
-  $('#confidence-filter').addEventListener('change', (event) => {state.confidence = event.target.value; render();});
-  $('#whatsapp-filter').addEventListener('change', (event) => {state.onlyWhatsapp = event.target.checked; render();});
-  $('#clear-filters').addEventListener('click', () => {
-    state.query = ''; state.region = ''; state.category = ''; state.status = ''; state.confidence = ''; state.onlyWhatsapp = false;
-    $('#search-input').value = ''; $('#region-filter').value = ''; $('#category-filter').value = ''; $('#status-filter').value = ''; $('#confidence-filter').value = ''; $('#whatsapp-filter').checked = false; render();
-  });
-  $('#prospects-body').addEventListener('click', (event) => {const button = event.target.closest('[data-open-id]'); if (button) openDetails(button.dataset.openId);});
-  document.addEventListener('change', (event) => {
-    const select = event.target.closest('[data-status-id]'); if (!select) return;
-    const lead = byId(select.dataset.statusId); if (!lead) return;
-    lead.status = select.value; lead.updatedAt = new Date().toISOString();
-    if (['Email enviado', 'Respondeu', 'Reunião marcada'].includes(lead.status)) {
-      lead.firstContactSent = true;
-      if (!lead.firstContactDate) lead.firstContactDate = new Date().toLocaleDateString('en-CA');
-    }
-    persist(); render();
-    if ($('#detail-dialog').open && state.activeId === lead.id) openDetails(lead.id);
-    showToast(`Status de ${lead.company} atualizado.`);
-  });
-  $('#detail-content').addEventListener('click', async (event) => {
-    if (event.target.id === 'copy-message') {
-      const text = $('#message-editor').value;
-      try { await navigator.clipboard.writeText(text); showToast('Mensagem copiada para a área de transferência.'); }
-      catch { $('#message-editor').select(); showToast('Selecione e copie o texto da mensagem.'); }
-    }
-  });
-  $('#add-lead-button').addEventListener('click', () => $('#add-dialog').showModal());
-  document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => $(`#${button.dataset.close}`).close()));
-  $('#add-form').addEventListener('submit', (event) => {
-    event.preventDefault(); const form = new FormData(event.currentTarget); const company = String(form.get('company')).trim();
-    const whatsappConfirmed = form.get('whatsappConfirmed') === 'true';
-    const whatsappNumber = String(form.get('whatsappNumber') || '').trim();
-    if (whatsappConfirmed && !whatsappNumber.replace(/\D/g, '')) { showToast('Informe o número antes de confirmar o canal WhatsApp.'); return; }
-    const lead = {
-      id: `novo-${slugify(company)}-${Date.now()}`, company, region: String(form.get('region')), category: String(form.get('category')).trim(),
-      decisionMaker: String(form.get('decisionMaker') || '').trim(), email: String(form.get('email') || '').trim(), phone: String(form.get('phone') || '').trim(),
-      whatsappConfirmed, whatsappNumber, website: safeUrl(String(form.get('website') || '')),
-      contactPage: '', confidence: 'Baixa — dados adicionados manualmente; verificar antes do contato.', evidence: [], status: 'Novo prospect', firstContactSent: false, firstContactDate: ''
-    };
-    state.extra.push(lead); persist(); populateFilters(); render(); event.currentTarget.reset(); $('#add-dialog').close(); showToast(`${company} adicionado à carteira.`);
-  });
-  $('#export-button').addEventListener('click', exportCsv);
-}
-
-function csvCell(value) { return `"${String(value ?? '').replace(/"/g,'""')}"`; }
-function exportCsv() {
-  const columns = ['Empresa','Região','Categoria','Decisor público','Email','Telefone','Número WhatsApp','WhatsApp confirmado','Status','Primeiro contato enviado','Data do primeiro contato','Confiança','Site','Página de contato','Fontes de evidência'];
-  const rows = getVisible().map((lead) => [lead.company,lead.region,lead.category,lead.decisionMaker,lead.email,lead.phone,lead.whatsappNumber,lead.whatsappConfirmed?'Sim':'Não confirmado',lead.status,lead.firstContactSent?'Sim':'Não',lead.firstContactDate,lead.confidence,lead.website,lead.contactPage,(lead.evidence||[]).join(' | ')]);
-  const text = '\ufeff' + [columns, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n');
-  const blob = new Blob([text], {type:'text/csv;charset=utf-8'}); const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = 'geosmart-prospects.csv'; a.click(); URL.revokeObjectURL(url); showToast('Lista exportada em CSV.');
-}
-
-init();
+function renderAll() { renderStats(); renderHome(); renderPortfolio(); renderFollowups(); updateNav(); }
+function renderStats() { const leads = savedLeads(); $('#stat-total').textContent = leads.length; $('#stat-match').textContent = state.results.filter(r => leads.some(l => l.id === r.lead.id) && r.score >= 70).length; $('#stat-followups').textContent = leads.filter(l => l.followup).length; $('#stat-whatsapp').textContent = leads.filter(l => l.whatsappNumber).length; }
+function renderHome() { const leads = savedLeads().map(l => ({lead:l, ...scoreLead(l, DEFAULT_OFFER, DEFAULT_KEYWORDS, '', '')})).sort((a,b) => b.score - a.score).slice(0, 4); $('#home-list').innerHTML = leads.length ? leads.map(({lead,score}) => `<button class="mini-row" data-open-id="${escapeHtml(lead.id)}"><span class="mini-company"><b>${escapeHtml(lead.company)}</b><small>${escapeHtml(lead.region || 'Região não informada')}</small></span><span class="mini-match ${matchClass(score)}">${score}%</span><span class="mini-status">${escapeHtml(lead.status || 'Novo prospect')}</span><span>→</span></button>`).join('') : emptyState('Sua carteira ainda está vazia', 'Use Descobrir empresas para selecionar os primeiros prospects.'); }
+function renderPortfolio() { const q = normalize(state.query); const rows = savedLeads().filter(l => (!q || normalize([l.company,l.category,l.region,l.email].join(' ')).includes(q)) && (!state.status || l.status === state.status)).map(l => ({lead:l, ...scoreLead(l, DEFAULT_OFFER, DEFAULT_KEYWORDS, '', '')})).sort((a,b) => b.score - a.score); $('#portfolio-body').innerHTML = rows.length ? rows.map(({lead,score}) => `<tr><td><b>${escapeHtml(lead.company)}</b><small>${escapeHtml(lead.category || 'Setor não informado')}</small></td><td><span class="mini-match ${matchClass(score)}">${score}%</span></td><td>${lead.whatsappNumber ? '<span class="channel whatsapp">WhatsApp</span>' : ''}${lead.email ? '<span class="channel email">Email</span>' : ''}</td><td><select class="inline-status" data-status-id="${escapeHtml(lead.id)}">${STATUSES.map(s => `<option ${s === lead.status ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select></td><td><button class="followup-button" data-edit-id="${escapeHtml(lead.id)}">${lead.followup ? dateLabel(lead.followup) : '+ definir data'}</button></td><td><button class="row-open" data-open-id="${escapeHtml(lead.id)}">Abrir ↗</button></td></tr>`).join('') : `<tr><td colspan="6">${emptyState('Nenhum prospect na carteira', 'Salve empresas nos resultados ou adicione uma ficha manual.')}</td></tr>`; }
+function renderFollowups() { const leads = savedLeads().filter(l => l.followup).sort((a,b) => a.followup.localeCompare(b.followup)); const now = today(); const todayLeads = leads.filter(l => l.followup <= now); const later = leads.filter(l => l.followup > now); const noDate = savedLeads().filter(l => !l.followup); $('#today-list').innerHTML = todayLeads.length ? todayLeads.map(followCard).join('') : emptyState('Nada para hoje', 'Defina uma data na ficha de cada prospect.'); $('#later-list').innerHTML = later.length ? later.map(followCard).join('') : emptyState('Sem próximos retornos', 'Sua cadência futura aparecerá aqui.'); $('#nodate-list').innerHTML = noDate.length ? noDate.slice(0,8).map(followCard).join('') : emptyState('Carteira organizada', 'Todos os prospects têm uma data.'); $('#today-count').textContent = todayLeads.length; $('#later-count').textContent = later.length; $('#nodate-count').textContent = noDate.length; }
+function followCard(lead) { return `<button class="follow-card" data-open-id="${escapeHtml(lead.id)}"><span class="follow-date">${lead.followup ? dateLabel(lead.followup) : '—'}</span><span><b>${escapeHtml(lead.company)}</b><small>${escapeHtml(lead.status || 'Novo prospect')} · ${escapeHtml(lead.lastChannel || 'Escolher canal')}</small></span><span>→</span></button>`; }
+function updateNav() { $('#nav-count').textContent = savedLeads().length; }
+function emptyState(title, sub) { return `<div class="empty-state"><b>${title}</b><span>${sub}</span></div>`; }
+function saveLead(id) { const lead = leadById(id); if (!lead) return; lead.isSaved = true; if (!lead.status) lead.status = 'Novo prospect'; state.saved[id] = {status:lead.status}; persist(); renderAll(); renderResults(); showToast(`${lead.company} entrou na carteira.`); }
+function openProspect(id) { const lead = leadById(id); if (!lead) return; state.activeId = id; $('#edit-id').value = lead.id; $('#dialog-title').textContent = lead.company; $('#form-company').value = lead.company || ''; $('#form-category').value = lead.category || ''; $('#form-region').value = lead.region || ''; $('#form-decision').value = lead.decisionMaker || ''; $('#form-email').value = lead.email || ''; $('#form-whatsapp').value = lead.whatsappNumber || ''; $('#form-website').value = lead.website || ''; $('#form-status').value = lead.status || 'Novo prospect'; $('#form-followup').value = lead.followup || ''; $('#form-notes').value = lead.notes || ''; $('#prospect-dialog').showModal(); }
+function openNew() { state.activeId = null; $('#edit-id').value = ''; $('#dialog-title').textContent = 'Novo prospect'; $('#prospect-form').reset(); $('#form-status').value = 'Novo prospect'; $('#prospect-dialog').showModal(); }
+function saveForm(e) { e.preventDefault(); const id = $('#edit-id').value || `manual-${Date.now()}`; const existing = leadById(id); const lead = {...(existing || {}), id, company:$('#form-company').value.trim(), category:$('#form-category').value.trim(), region:$('#form-region').value.trim(), decisionMaker:$('#form-decision').value.trim(), email:$('#form-email').value.trim(), whatsappNumber:$('#form-whatsapp').value.trim(), phone:$('#form-whatsapp').value.trim(), website:safeUrl($('#form-website').value.trim()), status:$('#form-status').value, followup:$('#form-followup').value, notes:$('#form-notes').value.trim(), isSaved:true, updatedAt:new Date().toISOString()}; if (!existing) state.extra.push(lead); else Object.assign(existing, lead); state.saved[id] = {status:lead.status, followup:lead.followup, notes:lead.notes, lastChannel:lead.lastChannel}; persist(); $('#prospect-dialog').close(); renderAll(); showToast('Ficha salva na carteira.'); }
+function openMessage(id, channel) { const lead = leadById(id); if (!lead) return; state.activeId = id; state.channel = channel; $('#message-title').textContent = channel === 'email' ? `Email para ${lead.company}` : `WhatsApp para ${lead.company}`; $('#message-text').value = lead.customMessage || messageFor(lead); $$('.message-tabs button').forEach(b => b.classList.toggle('active', b.dataset.channel === channel)); $('#message-dialog').showModal(); }
+function messageFor(lead) { return `Olá, ${lead.company}, tudo bem?\n\nSou ${state.settings.name || 'Leandro Gregório'}, geógrafo e desenvolvedor de soluções em GeoAI na GeoSmart. Apoio consultorias e empresas de engenharia em demandas de geoprocessamento, classificação de uso do solo e validação de dados, sem ampliar a equipe fixa.\n\nGostaria de conhecer o portfólio da ${lead.company} e apresentar como podemos atuar em parceria técnica. Podemos conversar em uma data conveniente?\n\nUm abraço,\n${state.settings.name || 'Leandro Gregório'}\nGeoSmart — https://geosmart.online` }
+function openDraft() { const lead = leadById(state.activeId); const text = $('#message-text').value; lead.customMessage = text; lead.lastChannel = state.channel === 'email' ? 'Email' : 'WhatsApp'; lead.status = lead.status === 'Novo prospect' ? 'Email pronto' : lead.status; persist(); if (state.channel === 'email' && lead.email) window.location.href = `mailto:${encodeURIComponent(lead.email)}?subject=${encodeURIComponent(SUBJECT)}&body=${encodeURIComponent(text)}`; else if (state.channel === 'whatsapp' && lead.whatsappNumber) window.open(`https://wa.me/${lead.whatsappNumber.replace(/\D/g,'')}?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); else showToast('Este prospect ainda não tem o canal preenchido.'); $('#message-dialog').close(); renderAll(); }
+function exportCsv() { const rows = [['Empresa','Setor','Região','Email','WhatsApp','Status','Follow-up','Notas'], ...savedLeads().map(l => [l.company,l.category,l.region,l.email,l.whatsappNumber,l.status,l.followup,l.notes])]; const csv = '\ufeff' + rows.map(row => row.map(v => `"${String(v || '').replace(/"/g,'""')}"`).join(';')).join('\r\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'})); a.download = 'geosmart-carteira.csv'; a.click(); showToast('Carteira exportada.'); }
+function bindEvents() { $$('.nav-link').forEach(link => link.addEventListener('click', () => navigate(link.dataset.view))); $$('[data-go]').forEach(el => el.addEventListener('click', () => navigate(el.dataset.go))); $('#search-form').addEventListener('submit', e => { e.preventDefault(); runSearch(); }); $('#suggest-button').addEventListener('click', suggestKeywords); ['offer-input','keywords-input','location-input','sector-input'].forEach(id => $( '#'+id).addEventListener('input', runSearch)); $('#new-prospect').addEventListener('click', openNew); $('#portfolio-search').addEventListener('input', e => {state.query=e.target.value; renderPortfolio();}); $('#portfolio-status').addEventListener('change', e => {state.status=e.target.value; renderPortfolio();}); $('#export-button').addEventListener('click', exportCsv); $('#prospect-form').addEventListener('submit', saveForm); $('#dialog-email').addEventListener('click', () => { $('#prospect-dialog').close(); openMessage(state.activeId, 'email'); }); $('#dialog-whatsapp').addEventListener('click', () => { $('#prospect-dialog').close(); openMessage(state.activeId, 'whatsapp'); }); $('#open-message').addEventListener('click', openDraft); $('#settings-button').addEventListener('click', openSettings); $('#mobile-settings').addEventListener('click', openSettings); $('#settings-form').addEventListener('submit', saveSettings); document.addEventListener('click', e => { const close = e.target.closest('[data-close]'); if (close) $('#'+close.dataset.close).close(); const save = e.target.closest('[data-save-id]'); if (save) saveLead(save.dataset.saveId); const open = e.target.closest('[data-open-id]'); if (open) openProspect(open.dataset.openId); const edit = e.target.closest('[data-edit-id]'); if (edit) openProspect(edit.dataset.editId); const channel = e.target.closest('[data-channel]'); if (channel && state.activeId) openMessage(state.activeId, channel.dataset.channel); const status = e.target.closest('[data-status-id]'); if (status) { const lead=leadById(status.dataset.statusId); lead.status=status.value; persist(); renderAll(); showToast('Status atualizado.'); } const wa = e.target.closest('[data-wa-id]'); if (wa) openMessage(wa.dataset.waId, 'whatsapp'); const email = e.target.closest('[data-email-id]'); if (email) openMessage(email.dataset.emailId, 'email'); }); $('.notice-close').addEventListener('click', e => e.currentTarget.closest('.notice').remove()); }
+function navigate(view) { $$('.view').forEach(v => v.classList.toggle('active', v.id === `view-${view}`)); $$('.nav-link').forEach(l => l.classList.toggle('active', l.dataset.view === view)); window.location.hash = view; }
+function openSettings() { $('#settings-name').value=state.settings.name || ''; $('#settings-phone').value=state.settings.phone || ''; $('#settings-dialog').showModal(); }
+function saveSettings(e) { e.preventDefault(); state.settings.name=$('#settings-name').value.trim(); state.settings.phone=$('#settings-phone').value.trim(); persist(); $('#settings-dialog').close(); showToast('Preferências salvas neste navegador.'); }
+init().catch(error => { document.body.innerHTML = `<main class="fatal"><h1>Não foi possível carregar o painel</h1><p>${escapeHtml(error.message)}</p></main>`; });

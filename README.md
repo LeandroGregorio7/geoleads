@@ -1,15 +1,23 @@
-# GeoSmart Prospects
+# GeoSmart Prospecting Desk
 
-Painel privado de prospecção B2B da GeoSmart. Reúne os 15 contatos pesquisados no DF, Goiás, Minas Gerais e região metropolitana de São Paulo, além das páginas e fontes públicas utilizadas no mapeamento.
+CRM manual assistido para descobrir, qualificar e acompanhar empresas que podem contratar serviços da GeoSmart.
 
-## Uso
+## O que mudou
 
-O app abre em `public/index.html`. No ambiente de desenvolvimento, o diretório `public` é servido em `http://localhost:3000` com `python3 -m http.server 3000 --bind 0.0.0.0 --directory public`. O Preview da plataforma usa esse servidor na porta 3000.
+O painel agora começa pela oferta do negócio. Você informa o que vende, região, setor e palavras-chave. O app sugere termos a partir do texto, calcula um score de match sobre a base disponível e ordena os resultados com os sinais encontrados. Os registros podem ser salvos na carteira, editados e acompanhados por status, notas e próximo follow-up.
 
-A busca e os filtros abrangem empresa, região, categoria, status, confiança da pesquisa e WhatsApp confirmado. É possível adicionar prospects, editar status e rascunhos individualmente, abrir as fontes, exportar a lista visível como CSV e abrir um rascunho no aplicativo de email. O botão de WhatsApp só fica disponível para números marcados como confirmados.
+Cada ficha permite preparar um email ou WhatsApp personalizado. O botão abre um rascunho no aplicativo correspondente; a mensagem não é enviada sem revisão. A carteira pode ser exportada como CSV e todas as alterações ficam no `localStorage` deste navegador.
 
-## Dados e privacidade
+## Busca externa e envios
 
-`public/data/prospects.json` contém os registros comerciais e suas fontes. Os 15 emails da primeira abordagem estão anotados como enviados em 11 nov 2026. Alterações de status, mensagem e novos registros são guardados no `localStorage` do navegador atual; não há conta, banco de dados ou sincronização entre dispositivos nesta versão. Mantenha o repositório privado e não publique o site sem primeiro revisar os dados dos contatos.
+Esta versão trabalha sobre os prospects já cadastrados e sobre novas fichas adicionadas manualmente. Ela não finge fazer scraping ou envio automático. Para buscar empresas novas na web, será necessário conectar uma fonte/API autorizada. Para enviar emails automaticamente, será necessário um provedor de email. Para WhatsApp, o número do usuário pode ser salvo em Configurações como identificação do remetente, mas não é suficiente para enviar mensagens: cada prospect precisa ter seu próprio número e o envio automático exige WhatsApp Business API ou serviço equivalente.
 
-O painel abre o aplicativo de email/WhatsApp com um rascunho, mas não envia mensagens automaticamente. A mensagem padrão não promete 99% de acurácia nem uma demonstração de 15 minutos. Confira a fonte e a atualidade dos canais comerciais antes de qualquer novo contato.
+## Uso local
+
+O app abre em `public/index.html`. Para testar:
+
+```bash
+python3 -m http.server 3000 --bind 0.0.0.0 --directory public
+```
+
+Depois, acesse `http://localhost:3000`. O manifesto `public/manus-routes.json` mantém a rota principal do painel.

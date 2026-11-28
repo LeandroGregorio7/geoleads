@@ -3,102 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7f4">
+  <meta name="theme-color" content="#101816">
+  <meta name="description" content="GeoSmart Prospecting Desk — descoberta, qualificação e acompanhamento de prospects.">
   <link rel="icon" type="image/svg+xml" href="/geosmart-mark.svg">
-  <meta name="description" content="Painel privado da GeoSmart para acompanhar contatos de prospecção B2B.">
-  <title>GeoSmart — Prospects</title>
   <link rel="stylesheet" href="/styles.css">
+  <title>GeoSmart — Prospecting Desk</title>
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="GeoSmart Prospects, início">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="brand-name">GeoSmart<span>Prospects</span></span>
-      </a>
-      <div class="topbar-right">
-        <span class="workspace-label"><span class="pulse"></span> Prospecção B2B</span>
-        <a class="profile-link" href="https://www.linkedin.com/in/leandrogregoriogeo/" target="_blank" rel="noopener noreferrer" aria-label="Abrir LinkedIn de Leandro Gregório">LG</a>
-      </div>
-    </header>
+    <aside class="sidebar">
+      <a class="brand" href="#inicio"><span class="brand-mark"><i></i><i></i><i></i></span><span><b>GeoSmart</b><small>Prospecting Desk</small></span></a>
+      <nav class="nav" aria-label="Navegação principal">
+        <a class="nav-link active" href="#inicio" data-view="inicio"><span>⌂</span> Visão geral</a>
+        <a class="nav-link" href="#descobrir" data-view="descobrir"><span>⌕</span> Descobrir empresas</a>
+        <a class="nav-link" href="#carteira" data-view="carteira"><span>◫</span> Minha carteira <em id="nav-count">0</em></a>
+        <a class="nav-link" href="#acompanhamento" data-view="acompanhamento"><span>◷</span> Acompanhamento</a>
+      </nav>
+      <div class="sidebar-bottom"><div class="privacy-note"><span class="pulse"></span><div><b>Cadastro manual</b><small>Dados ficam neste navegador</small></div></div><button class="settings-link" id="settings-button">⚙ Configurações</button></div>
+    </aside>
 
     <main class="main-content">
-      <section class="hero">
-        <div class="hero-copy">
-          <p class="eyebrow"><span class="eyebrow-line"></span> GeoSmart · desenvolvimento comercial</p>
-          <h1>Dos contatos ao<br><em>próximo projeto.</em></h1>
-          <p class="hero-description">Uma visão organizada das consultorias que podem ampliar sua capacidade de geoprocessamento — com contexto, evidências e o próximo passo à mão.</p>
-        </div>
-        <div class="hero-actions">
-          <button class="button button-secondary" id="export-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4"/></svg> Exportar lista</button>
-          <button class="button button-primary" id="add-lead-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Novo prospect</button>
-        </div>
+      <header class="mobile-header"><a class="brand" href="#inicio"><span class="brand-mark"><i></i><i></i><i></i></span><span><b>GeoSmart</b><small>Prospecting Desk</small></span></a><button class="icon-button" id="mobile-settings">⚙</button></header>
+      <section class="view active" id="view-inicio">
+        <div class="page-heading"><div><p class="kicker">Central de prospecção</p><h1>Encontre quem precisa<br><em>do seu próximo projeto.</em></h1><p class="lede">Descreva sua oferta, filtre por mercado e transforme empresas aderentes em uma carteira acompanhável.</p></div><button class="button button-primary" data-go="descobrir">+ Nova busca</button></div>
+        <div class="notice"><span class="notice-icon">✦</span><div><b>Comece pelo seu diferencial</b><span>A busca atual ranqueia a base cadastrada. Para pesquisar empresas novas na web, conectaremos uma fonte externa autorizada na próxima etapa.</span></div><button class="notice-close" aria-label="Fechar aviso">×</button></div>
+        <div class="stats-grid"><article class="stat-card accent"><span>Na carteira</span><strong id="stat-total">0</strong><small>empresas salvas</small></article><article class="stat-card"><span>Match forte</span><strong id="stat-match">0</strong><small>aderência acima de 70%</small></article><article class="stat-card"><span>Follow-ups</span><strong id="stat-followups">0</strong><small>retornos para acompanhar</small></article><article class="stat-card"><span>Com WhatsApp</span><strong id="stat-whatsapp">0</strong><small>canal confirmado</small></article></div>
+        <div class="section-head"><div><p class="kicker">Fluxo de trabalho</p><h2>Do sinal ao contato</h2></div><button class="text-button" data-go="acompanhamento">Ver acompanhamento →</button></div>
+        <div class="workflow"><button class="workflow-card" data-go="descobrir"><span class="step">01</span><b>Descrever a oferta</b><small>Palavras-chave e regiões ideais</small><span class="arrow">↗</span></button><button class="workflow-card" data-go="descobrir"><span class="step">02</span><b>Qualificar por match</b><small>Veja por que cada empresa pontua</small><span class="arrow">↗</span></button><button class="workflow-card" data-go="carteira"><span class="step">03</span><b>Abordar com contexto</b><small>Email e WhatsApp em um clique</small><span class="arrow">↗</span></button></div>
+        <div class="section-head"><div><p class="kicker">Últimos sinais</p><h2>Prospects prioritários</h2></div><button class="text-button" data-go="carteira">Abrir carteira →</button></div><div class="mini-list" id="home-list"></div>
       </section>
 
-      <section class="metrics" aria-label="Indicadores da prospecção">
-        <article class="metric-card metric-total"><div class="metric-top"><span>Contas mapeadas</span><span class="metric-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12M8 20v-6h8v6M8 9h.01M12 9h.01M16 9h.01"/></svg></span></div><strong id="metric-total">—</strong><small>empresas na carteira</small></article>
-        <article class="metric-card"><div class="metric-top"><span>Primeiro contato</span><span class="metric-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span></div><strong id="metric-sent">—</strong><small>emails enviados</small></article>
-        <article class="metric-card"><div class="metric-top"><span>Aguardando retorno</span><span class="metric-icon icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></span></div><strong id="metric-waiting">—</strong><small>em acompanhamento</small></article>
-        <article class="metric-card"><div class="metric-top"><span>Respostas / reuniões</span><span class="metric-icon icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="m8 11 2.5 2.5L16 8"/></svg></span></div><strong id="metric-engaged">—</strong><small>conversas em andamento</small></article>
-        <article class="metric-card"><div class="metric-top"><span>WhatsApp confirmado</span><span class="metric-icon icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 20l1.8-4.4A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 9.3c.2 1.7 2 3.8 3.7 4.3l1.2-.9 1.7.8c-.1 1.2-1.1 1.8-2.4 1.6-2.8-.6-5.7-3.3-6-5.9-.1-1.1.6-2.1 1.7-2.2l.8 1.6-.7.7Z"/></svg></span></div><strong id="metric-whatsapp">—</strong><small>canal empresarial confirmado</small></article>
+      <section class="view" id="view-descobrir">
+        <div class="page-heading compact"><div><p class="kicker">Inteligência comercial</p><h1>Descobrir empresas</h1><p class="lede">Monte um critério de busca e veja os registros ordenados pela proximidade com o seu negócio.</p></div></div>
+        <div class="search-layout"><form class="search-panel" id="search-form"><div class="panel-title"><span class="panel-icon">✦</span><div><b>O que você vende?</b><small>Quanto mais concreto, melhor o match.</small></div></div><label class="field-label">Oferta ou serviço<textarea id="offer-input" rows="4" placeholder="Ex.: terceirização de geoprocessamento, classificação de uso do solo e laudos ambientais com IA..."></textarea></label><div class="field-row"><label class="field-label">Região, estado ou país<input id="location-input" placeholder="Ex.: Minas Gerais, Brasil ou Portugal"></label><label class="field-label">Setor desejado<select id="sector-input"><option value="">Todos os setores</option><option>Consultoria ambiental</option><option>Engenharia e infraestrutura</option><option>Regularização fundiária</option><option>Mineração e energia</option><option>Agronegócio</option><option>Clima e território</option></select></label></div><label class="field-label">Palavras-chave <span class="field-hint">separe por vírgulas</span><input id="keywords-input" placeholder="licenciamento, QGIS, geoprocessamento"></label><div class="suggestion-row"><button type="button" class="button button-ghost" id="suggest-button">✦ Sugerir com assistente</button><span id="suggestion-note">Sugestão local baseada no texto informado</span></div><button class="button button-primary full" type="submit">Pesquisar na base e ordenar por match <span>→</span></button></form><aside class="search-explainer"><p class="kicker">Como funciona</p><h3>Um filtro que aprende com sua oferta.</h3><p>O score compara palavras da sua oferta e região com setor, descrição e dados dos prospects. Ele é um ponto de partida para sua validação — não substitui pesquisa nem confirma que uma empresa está comprando.</p><div class="match-legend"><div><span class="legend-dot strong"></span><b>70–100</b><small>prioridade alta</small></div><div><span class="legend-dot medium"></span><b>40–69</b><small>avaliar contexto</small></div><div><span class="legend-dot low"></span><b>0–39</b><small>baixa aderência</small></div></div></aside></div>
+        <div class="results-head"><div><p class="kicker">Resultados ranqueados</p><h2><span id="result-count">0</span> empresas encontradas</h2></div><span class="result-context" id="result-context">Preencha uma oferta para começar</span></div><div class="result-list" id="result-list"></div>
       </section>
 
-      <section class="pipeline-banner" aria-label="Status da campanha">
-        <div class="pipeline-label"><span class="pipeline-dot"></span><div><strong>Primeira abordagem concluída</strong><span>Os 15 contatos receberam um email individual em 11 nov 2026.</span></div></div>
-        <a href="https://geosmart.online" target="_blank" rel="noopener noreferrer">geosmart.online <span aria-hidden="true">↗</span></a>
-      </section>
+      <section class="view" id="view-carteira"><div class="page-heading compact"><div><p class="kicker">CRM manual</p><h1>Minha carteira</h1><p class="lede">Tudo que você decidiu acompanhar, com o próximo passo sempre visível.</p></div><button class="button button-primary" id="new-prospect">+ Adicionar prospect</button></div><div class="toolbar"><label class="search-input">⌕ <input id="portfolio-search" placeholder="Buscar na carteira..."></label><select id="portfolio-status"><option value="">Todos os status</option><option>Novo prospect</option><option>Email pronto</option><option>Contato enviado</option><option>Respondeu</option><option>Reunião marcada</option><option>Sem interesse</option><option>Não contatar</option></select><button class="button button-ghost" id="export-button">↓ Exportar CSV</button></div><div class="portfolio-table-wrap"><table class="portfolio-table"><thead><tr><th>Empresa</th><th>Match</th><th>Canal</th><th>Status</th><th>Próximo passo</th><th></th></tr></thead><tbody id="portfolio-body"></tbody></table></div></section>
 
-      <section class="prospects-section" aria-labelledby="prospects-heading">
-        <div class="section-heading">
-          <div><p class="eyebrow">Carteira comercial</p><h2 id="prospects-heading">Prospects <span id="visible-count">—</span></h2></div>
-          <button class="text-button" id="clear-filters" type="button">Limpar filtros</button>
-        </div>
-        <div class="filters" role="search">
-          <label class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input id="search-input" type="search" placeholder="Buscar empresa, pessoa ou email" autocomplete="off" aria-label="Buscar prospects"></label>
-          <label class="filter-select"><span>Região</span><select id="region-filter" aria-label="Filtrar por região"><option value="">Todas as regiões</option></select></label>
-          <label class="filter-select"><span>Categoria</span><select id="category-filter" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option></select></label>
-          <label class="filter-select"><span>Status</span><select id="status-filter" aria-label="Filtrar por status"><option value="">Todos os status</option></select></label>
-          <label class="filter-select filter-confidence"><span>Confiança</span><select id="confidence-filter" aria-label="Filtrar por confiança"><option value="">Todos os níveis</option><option value="alta">Alta</option><option value="média">Média</option><option value="baixa">Baixa</option></select></label>
-          <label class="whatsapp-filter"><input id="whatsapp-filter" type="checkbox"><span>WhatsApp confirmado</span></label>
-        </div>
-
-        <div class="table-card">
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th>Empresa</th><th>Região</th><th>Contato-chave</th><th>Canal</th><th>Status</th><th aria-label="Ações"></th></tr></thead>
-              <tbody id="prospects-body"><tr><td colspan="6" class="loading-cell">Carregando a carteira...</td></tr></tbody>
-            </table>
-          </div>
-          <div class="table-footer"><span id="table-summary">Carregando prospects</span><span class="footer-note"><span class="footer-dot"></span> Dados de contato publicados pelas empresas</span></div>
-        </div>
-      </section>
-
-      <footer class="app-footer"><span>GeoSmart · Painel de prospecção</span><span>Fontes e canais devem ser reconfirmados antes de novos contatos.</span></footer>
+      <section class="view" id="view-acompanhamento"><div class="page-heading compact"><div><p class="kicker">Cadência comercial</p><h1>Acompanhamento</h1><p class="lede">Organize retornos sem perder o contexto de cada conversa.</p></div></div><div class="follow-grid"><div class="follow-column"><div class="column-title"><h3>Para hoje</h3><span id="today-count">0</span></div><div id="today-list" class="follow-list"></div></div><div class="follow-column"><div class="column-title"><h3>Próximos dias</h3><span id="later-count">0</span></div><div id="later-list" class="follow-list"></div></div><div class="follow-column"><div class="column-title"><h3>Sem data</h3><span id="nodate-count">0</span></div><div id="nodate-list" class="follow-list"></div></div></div></section>
+      <footer class="app-footer">GeoSmart · Prospecting Desk <span>Busca externa e envios automáticos dependem de integrações autorizadas.</span></footer>
     </main>
   </div>
 
-  <dialog id="detail-dialog" class="modal modal-wide">
-    <form method="dialog" class="modal-close-row"><button class="icon-button" aria-label="Fechar">×</button></form>
-    <div id="detail-content"></div>
-  </dialog>
-
-  <dialog id="add-dialog" class="modal">
-    <form id="add-form" class="add-form">
-      <div class="modal-header"><div><p class="eyebrow">Nova conta</p><h2>Adicionar prospect</h2></div><button class="icon-button" type="button" data-close="add-dialog" aria-label="Fechar">×</button></div>
-      <div class="form-grid">
-        <label>Nome da empresa<input name="company" required maxlength="120" placeholder="Ex.: Consultoria Ambiental" /></label>
-        <label>Categoria<input name="category" required maxlength="120" placeholder="Ex.: Licenciamento ambiental" /></label>
-        <label>Região<select name="region" required><option value="">Selecione</option><option>Distrito Federal</option><option>Goiás</option><option>Minas Gerais</option><option>Região Metropolitana de São Paulo</option><option>Outra</option></select></label>
-        <label>Decisor público<input name="decisionMaker" maxlength="120" placeholder="Nome e cargo, se identificado" /></label>
-        <label>Email comercial<input name="email" type="email" maxlength="160" placeholder="contato@empresa.com.br" /></label>
-        <label>Telefone / WhatsApp<input name="phone" maxlength="60" placeholder="+55 ..." /></label>
-        <label>Número do WhatsApp (somente se confirmado)<input name="whatsappNumber" inputmode="tel" maxlength="24" placeholder="+55 ..." /></label>
-        <label>Site<input name="website" type="url" maxlength="300" placeholder="https://..." /></label>
-        <label>WhatsApp confirmado?<select name="whatsappConfirmed"><option value="false">Não / não verificado</option><option value="true">Sim, canal empresarial confirmado</option></select></label>
-      </div>
-      <div class="modal-actions"><button class="button button-secondary" type="button" data-close="add-dialog">Cancelar</button><button class="button button-primary" type="submit">Salvar prospect</button></div>
-    </form>
-  </dialog>
+  <dialog id="prospect-dialog" class="dialog"><form id="prospect-form"><div class="dialog-head"><div><p class="kicker">Ficha comercial</p><h2 id="dialog-title">Prospect</h2></div><button type="button" class="icon-button" data-close="prospect-dialog">×</button></div><input type="hidden" id="edit-id"><div class="form-grid"><label class="field-label">Empresa<input id="form-company" required></label><label class="field-label">Setor<input id="form-category" required></label><label class="field-label">Região<input id="form-region"></label><label class="field-label">Pessoa-chave<input id="form-decision"></label><label class="field-label">Email<input id="form-email" type="email"></label><label class="field-label">WhatsApp do prospect<input id="form-whatsapp" placeholder="+55..."></label><label class="field-label">Site<input id="form-website" type="url"></label><label class="field-label">Status<select id="form-status"><option>Novo prospect</option><option>Email pronto</option><option>Contato enviado</option><option>Respondeu</option><option>Reunião marcada</option><option>Sem interesse</option><option>Não contatar</option></select></label><label class="field-label full-field">Próximo follow-up<input id="form-followup" type="date"></label><label class="field-label full-field">Notas<textarea id="form-notes" rows="3" placeholder="Contexto, hipótese de dor, última conversa..."></textarea></label></div><div class="quick-actions"><button type="button" class="button button-ghost" id="dialog-email">✉ Preparar email</button><button type="button" class="button button-ghost" id="dialog-whatsapp">◌ Preparar WhatsApp</button></div><div class="dialog-actions"><button type="button" class="button button-ghost" data-close="prospect-dialog">Cancelar</button><button class="button button-primary" type="submit">Salvar ficha</button></div></form></dialog>
+  <dialog id="message-dialog" class="dialog message-dialog"><div class="dialog-head"><div><p class="kicker">Próximo contato</p><h2 id="message-title">Mensagem</h2></div><button type="button" class="icon-button" data-close="message-dialog">×</button></div><div class="message-tabs"><button class="active" data-channel="email">Email</button><button data-channel="whatsapp">WhatsApp</button></div><label class="field-label">Mensagem<textarea id="message-text" rows="10"></textarea></label><p class="helper-text">O botão abaixo abre um rascunho no aplicativo escolhido. Nenhuma mensagem é enviada sem sua revisão.</p><div class="dialog-actions"><button class="button button-ghost" data-close="message-dialog">Cancelar</button><button class="button button-primary" id="open-message">Abrir rascunho ↗</button></div></dialog>
+  <dialog id="settings-dialog" class="dialog"><form id="settings-form"><div class="dialog-head"><div><p class="kicker">Preferências</p><h2>Configurações da operação</h2></div><button type="button" class="icon-button" data-close="settings-dialog">×</button></div><label class="field-label">Seu nome<input id="settings-name" placeholder="Leandro Gregório"></label><label class="field-label">Seu WhatsApp (com DDI)<input id="settings-phone" placeholder="+55 61 ..."></label><p class="helper-text">Seu número identifica o remetente e fica salvo apenas neste navegador. Ele não permite enviar mensagens para prospects por si só. Para envio automático, será necessário conectar WhatsApp Business API e um provedor de email.</p><div class="dialog-actions"><button class="button button-primary" type="submit">Salvar preferências</button></div></form></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="/app.js"></script>
 </body>
